@@ -58,26 +58,30 @@
         </div>
       </div>
 
-      <!-- Kolom Foto Hero / Ilustrasi -->
-      <div class="relative flex justify-center">
-        <div class="relative w-full max-w-md aspect-4/3 rounded-3xl overflow-hidden shadow-2xl border-4 border-emerald-800/60 bg-emerald-900">
-          <img 
-            src="https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&w=800&q=80" 
-            alt="Seduh Rimba Kunyit Asam dan Rempah"
-            class="w-full h-full object-cover transform hover:scale-105 transition duration-500"
-          >
-          <div class="absolute inset-0 bg-gradient-to-t from-emerald-950/80 via-transparent to-transparent"></div>
-          <div class="absolute bottom-4 left-4 right-4 bg-emerald-950/85 backdrop-blur-md p-3.5 rounded-2xl border border-emerald-700/60 flex items-center justify-between">
-            <div>
-              <span class="text-[10px] text-amber-300 font-bold uppercase tracking-wider block">Produk Terlaris</span>
-              <h4 class="font-bold text-xs text-white">Kunyit Asam Segar 250 ml</h4>
+      <!-- Kolom Foto Hero / Ilustrasi Dinamis dari Database -->
+      <% if (heroProduct) { %>
+        <div class="relative flex justify-center">
+          <div class="relative w-full max-w-md aspect-4/3 rounded-3xl overflow-hidden shadow-2xl border-4 border-emerald-800/60 bg-emerald-900 group">
+            <img 
+              src="<%= heroProduct.foto_url %>" 
+              alt="<%= heroProduct.nama_produk %>"
+              class="w-full h-full object-cover transform group-hover:scale-105 transition duration-500"
+              onerror="this.src='https://asset.kompas.com/crops/X2qULvEcHpUFIYls3u0wnhoo71I=/0x48:1000x715/1200x800/data/photo/2022/09/24/632ef6a2a3ab7.jpg'"
+            >
+            <div class="absolute inset-0 bg-gradient-to-t from-emerald-950/80 via-transparent to-transparent"></div>
+            <div class="absolute bottom-4 left-4 right-4 bg-emerald-950/85 backdrop-blur-md p-3.5 rounded-2xl border border-emerald-700/60 flex items-center justify-between">
+              <div>
+                <span class="text-[10px] text-amber-300 font-bold uppercase tracking-wider block">⭐ Racikan Favorit</span>
+                <h4 class="font-bold text-xs text-white"><%= heroProduct.nama_produk %></h4>
+                <span class="text-[11px] text-amber-300 font-bold"><%= formatRupiah(heroProduct.harga) %></span>
+              </div>
+              <a href="/produk/<%= heroProduct.slug %>" class="px-3.5 py-1.5 bg-amber-400 hover:bg-amber-300 text-emerald-950 font-bold text-[11px] rounded-xl shadow-xs transition">
+                Cek Jamu &rarr;
+              </a>
             </div>
-            <a href="/produk/kunyit-asam-segar-250ml" class="px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-emerald-950 font-bold text-[11px] rounded-lg transition">
-              Cek Jamu &rarr;
-            </a>
           </div>
         </div>
-      </div>
+      <% } %>
     </div>
   </section>
 
@@ -135,7 +139,7 @@
                 src="<%= item.foto_url %>" 
                 alt="<%= item.nama_produk %>"
                 class="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                onerror="this.src='https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&w=600&q=80'"
+                onerror="this.src='https://asset.kompas.com/crops/X2qULvEcHpUFIYls3u0wnhoo71I=/0x48:1000x715/1200x800/data/photo/2022/09/24/632ef6a2a3ab7.jpg'"
               >
               <span class="absolute top-2.5 left-2.5 bg-amber-400 text-emerald-950 text-[10px] font-black px-2 py-0.5 rounded-md shadow-xs">
                 Unggulan

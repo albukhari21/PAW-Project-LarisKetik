@@ -119,7 +119,7 @@ const adminProductController = {
         finalFotoUrl = '/uploads/' + req.file.filename;
       }
       if (!finalFotoUrl) {
-        finalFotoUrl = 'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&w=600&q=80';
+        finalFotoUrl = 'https://asset.kompas.com/crops/X2qULvEcHpUFIYls3u0wnhoo71I=/0x48:1000x715/1200x800/data/photo/2022/09/24/632ef6a2a3ab7.jpg';
       }
 
       // 5. Simpan ke database

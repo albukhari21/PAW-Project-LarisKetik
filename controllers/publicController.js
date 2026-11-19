@@ -16,9 +16,10 @@ const publicController = {
   // GET / (Beranda)
   getHome: async (req, res) => {
     try {
-      const [featuredProducts, categories] = await Promise.all([
+      const [featuredProducts, categories, heroProduct] = await Promise.all([
         ProductModel.getFeatured(),
-        CategoryModel.getAll()
+        CategoryModel.getAll(),
+        ProductModel.getBySlug('kunyit-asam-segar-250ml')
       ]);
 
       res.render('public/home', {
@@ -26,6 +27,7 @@ const publicController = {
         currentPath: '/',
         featuredProducts,
         categories,
+        heroProduct: heroProduct || (featuredProducts.length > 0 ? featuredProducts[0] : null),
         formatRupiah,
         whatsappNumber: config.whatsappNumber
       });
