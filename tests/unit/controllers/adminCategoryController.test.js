@@ -76,4 +76,18 @@ describe('Unit Test - adminCategoryController', () => {
       expect.stringContaining('/admin/kategori?error=Kategori%20tidak%20dapat%20dihapus')
     );
   });
+
+  it('postCreate harus mensanitasi spasi berlebih dan tag HTML sebelum menyimpan ke database', async () => {
+    const createSpy = vi.spyOn(CategoryModel, 'create').mockResolvedValue({ id: 6 });
+
+    const req1 = { body: { nama_kategori: '   Rizki Ramadan   ', deskripsi: '  <b>tes</b>  ' } };
+    const res1 = createMockRes();
+    await adminCategoryController.postCreate(req1, res1);
+
+    expect(createSpy).toHaveBeenCalledWith({
+      nama_kategori: 'Rizki Ramadan',
+      deskripsi: 'tes'
+    });
+    expect(res1.redirect).toHaveBeenCalledWith('/admin/kategori?success=Kategori baru berhasil ditambahkan!');
+  });
 });

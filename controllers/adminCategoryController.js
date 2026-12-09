@@ -1,6 +1,7 @@
 // controllers/adminCategoryController.js
 const CategoryModel = require('../models/categoryModel');
 const db = require('../config/database');
+const { sanitizeText, logSanitization } = require('../utils/sanitizer');
 
 const adminCategoryController = {
   // GET /admin/kategori
@@ -33,13 +34,19 @@ const adminCategoryController = {
   postCreate: async (req, res) => {
     try {
       const { nama_kategori, deskripsi } = req.body;
-      if (!nama_kategori || !nama_kategori.trim()) {
+      const cleanNama = sanitizeText(nama_kategori);
+      const cleanDeskripsi = sanitizeText(deskripsi);
+
+      logSanitization('nama_kategori', nama_kategori, cleanNama);
+      logSanitization('deskripsi', deskripsi, cleanDeskripsi);
+
+      if (!cleanNama) {
         return res.redirect('/admin/kategori?error=Nama kategori wajib diisi!');
       }
 
       await CategoryModel.create({
-        nama_kategori: nama_kategori.trim(),
-        deskripsi: deskripsi ? deskripsi.trim() : ''
+        nama_kategori: cleanNama,
+        deskripsi: cleanDeskripsi
       });
 
       res.redirect('/admin/kategori?success=Kategori baru berhasil ditambahkan!');
@@ -54,14 +61,19 @@ const adminCategoryController = {
     try {
       const id = req.params.id;
       const { nama_kategori, deskripsi } = req.body;
+      const cleanNama = sanitizeText(nama_kategori);
+      const cleanDeskripsi = sanitizeText(deskripsi);
 
-      if (!nama_kategori || !nama_kategori.trim()) {
+      logSanitization('nama_kategori', nama_kategori, cleanNama);
+      logSanitization('deskripsi', deskripsi, cleanDeskripsi);
+
+      if (!cleanNama) {
         return res.redirect('/admin/kategori?error=Nama kategori wajib diisi!');
       }
 
       await CategoryModel.update(id, {
-        nama_kategori: nama_kategori.trim(),
-        deskripsi: deskripsi ? deskripsi.trim() : ''
+        nama_kategori: cleanNama,
+        deskripsi: cleanDeskripsi
       });
 
       res.redirect('/admin/kategori?success=Data kategori berhasil diperbarui!');

@@ -2,6 +2,7 @@
 const ProductModel = require('../models/productModel');
 const CaptionLogModel = require('../models/captionLogModel');
 const geminiService = require('../services/gemini.service');
+const { sanitizeText, sanitizeMultilineText, logSanitization } = require('../utils/sanitizer');
 
 const adminCaptionController = {
   // GET /admin/caption
@@ -51,11 +52,14 @@ const adminCaptionController = {
         });
       }
 
+      const cleanCatatan = sanitizeText(catatan);
+      logSanitization('catatan', catatan, cleanCatatan);
+
       const caption = await geminiService.generateCaption({
         product,
         platform: platform || 'whatsapp',
         gaya: gaya || 'santai',
-        catatan: catatan || ''
+        catatan: cleanCatatan
       });
 
       return res.status(200).json({
@@ -77,7 +81,10 @@ const adminCaptionController = {
     try {
       const { produk_id, platform, gaya, isi_caption } = req.body;
 
-      if (!produk_id || !platform || !gaya || !isi_caption || !isi_caption.trim()) {
+      const cleanCaption = sanitizeMultilineText(isi_caption);
+      logSanitization('isi_caption', isi_caption, cleanCaption);
+
+      if (!produk_id || !platform || !gaya || !cleanCaption) {
         if (req.xhr || req.headers.accept?.includes('json')) {
           return res.status(400).json({ success: false, message: 'Data caption tidak lengkap untuk disimpan.' });
         }
@@ -86,9 +93,9 @@ const adminCaptionController = {
 
       await CaptionLogModel.create({
         produk_id: parseInt(produk_id, 10),
-        platform: platform.toLowerCase(),
-        gaya: gaya.toLowerCase(),
-        isi_caption: isi_caption.trim()
+        platform: sanitizeText(platform).toLowerCase(),
+        gaya: sanitizeText(gaya).toLowerCase(),
+        isi_caption: cleanCaption
       });
 
       if (req.xhr || req.headers.accept?.includes('json')) {
