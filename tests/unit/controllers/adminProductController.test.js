@@ -219,4 +219,40 @@ describe('Unit Test - adminProductController', () => {
       expect.objectContaining({ error: 'Stok harus berupa bilangan bulat tidak negatif (0 atau lebih).' })
     );
   });
+
+  it('postCreate harus menolak harga/stok terlalu besar (mencegah overflow) dan input campur huruf', async () => {
+    const resBigPrice = createMockRes();
+    await adminProductController.postCreate(
+      { body: { ...validNewProductPayload, harga: '99999999999' } },
+      resBigPrice
+    );
+    expect(resBigPrice.render).toHaveBeenCalledWith(
+      'admin/products/form',
+      expect.objectContaining({
+        error: 'Harga terlalu besar. Maksimal harga produk yang diizinkan adalah Rp 100.000.000.'
+      })
+    );
+
+    const resMixedPrice = createMockRes();
+    await adminProductController.postCreate(
+      { body: { ...validNewProductPayload, harga: '14000abc' } },
+      resMixedPrice
+    );
+    expect(resMixedPrice.render).toHaveBeenCalledWith(
+      'admin/products/form',
+      expect.objectContaining({ error: 'Harga harus berupa angka positif (lebih dari 0).' })
+    );
+
+    const resBigStock = createMockRes();
+    await adminProductController.postCreate(
+      { body: { ...validNewProductPayload, stok: '99999999' } },
+      resBigStock
+    );
+    expect(resBigStock.render).toHaveBeenCalledWith(
+      'admin/products/form',
+      expect.objectContaining({
+        error: 'Jumlah stok terlalu besar. Maksimal stok yang diizinkan adalah 100.000.'
+      })
+    );
+  });
 });

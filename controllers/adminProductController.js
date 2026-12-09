@@ -1,6 +1,48 @@
 // controllers/adminProductController.js
 const ProductModel = require('../models/productModel');
 const CategoryModel = require('../models/categoryModel');
+const {
+  sanitizeText,
+  sanitizeMultilineText,
+  sanitizeUrl,
+  logSanitization
+} = require('../utils/sanitizer');
+
+const MAX_HARGA = 100000000; // Rp 100.000.000 (mencegah numeric field overflow DECIMAL(12,2))
+const MAX_STOK = 100000;     // 100.000 unit (mencegah integer overflow)
+
+// Helper validasi ketat untuk angka harga, stok, dan kategori_id di sisi server
+const validateNumericFields = (harga, stok, kategori_id) => {
+  const rawHarga = String(harga ?? '').trim();
+  const numHarga = Number(rawHarga);
+
+  if (!rawHarga || !Number.isFinite(numHarga) || numHarga <= 0) {
+    return { error: 'Harga harus berupa angka positif (lebih dari 0).' };
+  }
+  if (numHarga > MAX_HARGA) {
+    return { error: 'Harga terlalu besar. Maksimal harga produk yang diizinkan adalah Rp 100.000.000.' };
+  }
+
+  const rawStok = stok === undefined || stok === null || String(stok).trim() === ''
+    ? '0'
+    : String(stok).trim();
+  const numStok = Number(rawStok);
+
+  if (!/^-?\d+$/.test(rawStok) || !Number.isInteger(numStok) || numStok < 0) {
+    return { error: 'Stok harus berupa bilangan bulat tidak negatif (0 atau lebih).' };
+  }
+  if (numStok > MAX_STOK) {
+    return { error: 'Jumlah stok terlalu besar. Maksimal stok yang diizinkan adalah 100.000.' };
+  }
+
+  const rawKat = String(kategori_id ?? '').trim();
+  const numKategori = Number(rawKat);
+  if (!/^\d+$/.test(rawKat) || !Number.isInteger(numKategori) || numKategori <= 0) {
+    return { error: 'Kategori produk tidak valid.' };
+  }
+
+  return { numHarga, numStok, numKategori };
+};
 
 // Helper untuk membuat slug otomatis dari nama produk jika kosong
 const generateSlug = (text) => {
@@ -69,8 +111,23 @@ const adminProductController = {
         is_unggulan, status
       } = req.body;
 
+      // 0. Sanitasi seluruh input teks sebelum validasi & penyimpanan
+      const cleanNama = sanitizeText(nama_produk);
+      const cleanDeskripsi = sanitizeMultilineText(deskripsi);
+      const cleanKomposisi = sanitizeMultilineText(komposisi);
+      const cleanManfaat = sanitizeMultilineText(manfaat_tradisional);
+      const cleanRasa = sanitizeText(rasa);
+      const cleanPenyajian = sanitizeMultilineText(cara_penyajian);
+      const cleanPenyimpanan = sanitizeText(cara_penyimpanan);
+      const cleanMasaSimpan = sanitizeText(masa_simpan);
+      const cleanPeringatan = sanitizeText(peringatan);
+      const cleanUkuran = sanitizeText(ukuran);
+
+      logSanitization('nama_produk', nama_produk, cleanNama);
+      logSanitization('deskripsi', deskripsi, cleanDeskripsi);
+
       // 1. Validasi field wajib
-      if (!nama_produk || !kategori_id || !deskripsi || !komposisi || !manfaat_tradisional || !harga) {
+      if (!cleanNama || !kategori_id || !cleanDeskripsi || !cleanKomposisi || !cleanManfaat || !harga) {
         return res.render('admin/products/form', {
           pageTitle: 'Tambah Produk Jamu Baru - Seduh Rimba',
           currentPath: '/admin/produk',
@@ -81,40 +138,28 @@ const adminProductController = {
         });
       }
 
-      // 2. Validasi numerik harga dan stok
-      const numHarga = parseFloat(harga);
-      const numStok = parseInt(stok || 0, 10);
-
-      if (isNaN(numHarga) || numHarga <= 0) {
+      // 2. Validasi numerik ketat harga, stok, dan kategori_id
+      const numCheck = validateNumericFields(harga, stok, kategori_id);
+      if (numCheck.error) {
         return res.render('admin/products/form', {
           pageTitle: 'Tambah Produk Jamu Baru - Seduh Rimba',
           currentPath: '/admin/produk',
           categories,
           product: req.body,
           isEdit: false,
-          error: 'Harga harus berupa angka positif (lebih dari 0).'
+          error: numCheck.error
         });
       }
-
-      if (isNaN(numStok) || numStok < 0) {
-        return res.render('admin/products/form', {
-          pageTitle: 'Tambah Produk Jamu Baru - Seduh Rimba',
-          currentPath: '/admin/produk',
-          categories,
-          product: req.body,
-          isEdit: false,
-          error: 'Stok harus berupa bilangan bulat tidak negatif (0 atau lebih).'
-        });
-      }
+      const { numHarga, numStok, numKategori } = numCheck;
 
       // 3. Generate dan Validasi Slug
-      let cleanSlug = slug ? generateSlug(slug) : generateSlug(nama_produk);
+      let cleanSlug = slug ? generateSlug(sanitizeText(slug)) : generateSlug(cleanNama);
       if (await ProductModel.slugExists(cleanSlug)) {
         cleanSlug = cleanSlug + '-' + Date.now().toString().slice(-4);
       }
 
-      // 4. Penanganan Foto (Upload Multer atau URL)
-      let finalFotoUrl = foto_url ? foto_url.trim() : '';
+      // 4. Penanganan Foto (Upload Multer atau URL tersanitasi)
+      let finalFotoUrl = sanitizeUrl(foto_url);
       if (req.file) {
         finalFotoUrl = '/uploads/' + req.file.filename;
       }
@@ -124,18 +169,18 @@ const adminProductController = {
 
       // 5. Simpan ke database
       await ProductModel.create({
-        kategori_id: parseInt(kategori_id, 10),
-        nama_produk: nama_produk.trim(),
+        kategori_id: numKategori,
+        nama_produk: cleanNama,
         slug: cleanSlug,
-        deskripsi: deskripsi.trim(),
-        komposisi: komposisi.trim(),
-        manfaat_tradisional: manfaat_tradisional.trim(),
-        rasa: rasa ? rasa.trim() : 'Segar berkhasiat',
-        cara_penyajian: cara_penyajian ? cara_penyajian.trim() : 'Kocok sebelum diminum.',
-        cara_penyimpanan: cara_penyimpanan ? cara_penyimpanan.trim() : 'Simpan di tempat sejuk.',
-        masa_simpan: masa_simpan ? masa_simpan.trim() : '7 hari di kulkas',
-        peringatan: peringatan ? peringatan.trim() : 'Aman dikonsumsi harian dalam batas wajar.',
-        ukuran: ukuran ? ukuran.trim() : 'Kemasan 250 ml',
+        deskripsi: cleanDeskripsi,
+        komposisi: cleanKomposisi,
+        manfaat_tradisional: cleanManfaat,
+        rasa: cleanRasa || 'Segar berkhasiat',
+        cara_penyajian: cleanPenyajian || 'Kocok sebelum diminum.',
+        cara_penyimpanan: cleanPenyimpanan || 'Simpan di tempat sejuk.',
+        masa_simpan: cleanMasaSimpan || '7 hari di kulkas',
+        peringatan: cleanPeringatan || 'Aman dikonsumsi harian dalam batas wajar.',
+        ukuran: cleanUkuran || 'Kemasan 250 ml',
         harga: numHarga,
         stok: numStok,
         foto_url: finalFotoUrl,
@@ -201,8 +246,23 @@ const adminProductController = {
         is_unggulan, status
       } = req.body;
 
+      // 0. Sanitasi seluruh input teks sebelum validasi & pembaruan
+      const cleanNama = sanitizeText(nama_produk);
+      const cleanDeskripsi = sanitizeMultilineText(deskripsi);
+      const cleanKomposisi = sanitizeMultilineText(komposisi);
+      const cleanManfaat = sanitizeMultilineText(manfaat_tradisional);
+      const cleanRasa = sanitizeText(rasa);
+      const cleanPenyajian = sanitizeMultilineText(cara_penyajian);
+      const cleanPenyimpanan = sanitizeText(cara_penyimpanan);
+      const cleanMasaSimpan = sanitizeText(masa_simpan);
+      const cleanPeringatan = sanitizeText(peringatan);
+      const cleanUkuran = sanitizeText(ukuran);
+
+      logSanitization('nama_produk', nama_produk, cleanNama);
+      logSanitization('deskripsi', deskripsi, cleanDeskripsi);
+
       // 1. Validasi field wajib
-      if (!nama_produk || !kategori_id || !deskripsi || !komposisi || !manfaat_tradisional || !harga) {
+      if (!cleanNama || !kategori_id || !cleanDeskripsi || !cleanKomposisi || !cleanManfaat || !harga) {
         return res.render('admin/products/form', {
           pageTitle: 'Ubah Data Produk - ' + existingProduct.nama_produk,
           currentPath: '/admin/produk',
@@ -213,34 +273,22 @@ const adminProductController = {
         });
       }
 
-      // 2. Validasi numerik harga dan stok
-      const numHarga = parseFloat(harga);
-      const numStok = parseInt(stok || 0, 10);
-
-      if (isNaN(numHarga) || numHarga <= 0) {
+      // 2. Validasi numerik ketat harga, stok, dan kategori_id
+      const numCheck = validateNumericFields(harga, stok, kategori_id);
+      if (numCheck.error) {
         return res.render('admin/products/form', {
           pageTitle: 'Ubah Data Produk - ' + existingProduct.nama_produk,
           currentPath: '/admin/produk',
           categories,
           product: { ...req.body, id },
           isEdit: true,
-          error: 'Harga harus berupa angka positif (lebih dari 0).'
+          error: numCheck.error
         });
       }
-
-      if (isNaN(numStok) || numStok < 0) {
-        return res.render('admin/products/form', {
-          pageTitle: 'Ubah Data Produk - ' + existingProduct.nama_produk,
-          currentPath: '/admin/produk',
-          categories,
-          product: { ...req.body, id },
-          isEdit: true,
-          error: 'Stok harus berupa bilangan bulat tidak negatif (0 atau lebih).'
-        });
-      }
+      const { numHarga, numStok, numKategori } = numCheck;
 
       // 3. Validasi Slug Unik
-      const cleanSlug = slug ? generateSlug(slug) : generateSlug(nama_produk);
+      const cleanSlug = slug ? generateSlug(sanitizeText(slug)) : generateSlug(cleanNama);
       if (await ProductModel.slugExists(cleanSlug, id)) {
         return res.render('admin/products/form', {
           pageTitle: 'Ubah Data Produk - ' + existingProduct.nama_produk,
@@ -254,8 +302,9 @@ const adminProductController = {
 
       // 4. Penanganan Foto
       let finalFotoUrl = existingProduct.foto_url;
-      if (foto_url && foto_url.trim()) {
-        finalFotoUrl = foto_url.trim();
+      const cleanFotoUrl = sanitizeUrl(foto_url);
+      if (cleanFotoUrl) {
+        finalFotoUrl = cleanFotoUrl;
       }
       if (req.file) {
         finalFotoUrl = '/uploads/' + req.file.filename;
@@ -263,18 +312,18 @@ const adminProductController = {
 
       // 5. Update ke database
       await ProductModel.update(id, {
-        kategori_id: parseInt(kategori_id, 10),
-        nama_produk: nama_produk.trim(),
+        kategori_id: numKategori,
+        nama_produk: cleanNama,
         slug: cleanSlug,
-        deskripsi: deskripsi.trim(),
-        komposisi: komposisi.trim(),
-        manfaat_tradisional: manfaat_tradisional.trim(),
-        rasa: rasa ? rasa.trim() : existingProduct.rasa,
-        cara_penyajian: cara_penyajian ? cara_penyajian.trim() : existingProduct.cara_penyajian,
-        cara_penyimpanan: cara_penyimpanan ? cara_penyimpanan.trim() : existingProduct.cara_penyimpanan,
-        masa_simpan: masa_simpan ? masa_simpan.trim() : existingProduct.masa_simpan,
-        peringatan: peringatan ? peringatan.trim() : existingProduct.peringatan,
-        ukuran: ukuran ? ukuran.trim() : existingProduct.ukuran,
+        deskripsi: cleanDeskripsi,
+        komposisi: cleanKomposisi,
+        manfaat_tradisional: cleanManfaat,
+        rasa: cleanRasa || existingProduct.rasa,
+        cara_penyajian: cleanPenyajian || existingProduct.cara_penyajian,
+        cara_penyimpanan: cleanPenyimpanan || existingProduct.cara_penyimpanan,
+        masa_simpan: cleanMasaSimpan || existingProduct.masa_simpan,
+        peringatan: cleanPeringatan || existingProduct.peringatan,
+        ukuran: cleanUkuran || existingProduct.ukuran,
         harga: numHarga,
         stok: numStok,
         foto_url: finalFotoUrl,
