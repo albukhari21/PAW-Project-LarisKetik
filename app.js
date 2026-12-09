@@ -4,6 +4,7 @@ const session = require('express-session');
 const path = require('path');
 const config = require('./config/appConfig');
 const requestLogger = require('./middlewares/logger');
+const securityHeaders = require('./middlewares/securityHeaders');
 const apiRoutes = require('./routes/apiRoutes');
 const webRoutes = require('./routes/webRoutes');
 const chatRoutes = require('./routes/chat.routes');
@@ -22,15 +23,20 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Konfigurasi Session untuk Admin Bu Wati
+// Konfigurasi Session untuk Admin Bu Wati (cookie httpOnly mencegah pencurian lewat document.cookie)
 app.use(session({
   secret: config.sessionSecret,
   resave: false,
   saveUninitialized: false,
   cookie: {
+    httpOnly: true,
+    sameSite: 'lax',
     maxAge: 1000 * 60 * 60 * 24 // 24 jam
   }
 }));
+
+// Pasang Security Headers (CSP, X-Content-Type-Options, X-Frame-Options)
+app.use(securityHeaders);
 
 // Pasang Logger
 app.use(requestLogger);

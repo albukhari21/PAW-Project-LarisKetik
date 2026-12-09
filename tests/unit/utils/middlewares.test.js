@@ -181,3 +181,26 @@ describe('Unit Test - uploadMiddleware (Multer fileFilter)', () => {
     expect(cb.mock.calls[0][0].message).toContain('Format file tidak didukung');
   });
 });
+
+describe('Unit Test - securityHeaders middleware (CSP & XSS Protection)', () => {
+  const securityHeaders = require('../../../middlewares/securityHeaders');
+
+  it('harus menyetel Content-Security-Policy, X-Content-Type-Options, X-Frame-Options, dan Referrer-Policy', () => {
+    const headers = {};
+    const res = {
+      setHeader: vi.fn((k, v) => {
+        headers[k] = v;
+      })
+    };
+    const next = vi.fn();
+
+    securityHeaders({}, res, next);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(headers['Content-Security-Policy']).toContain("default-src 'self'");
+    expect(headers['Content-Security-Policy']).toContain("object-src 'none'");
+    expect(headers['X-Content-Type-Options']).toBe('nosniff');
+    expect(headers['X-Frame-Options']).toBe('DENY');
+    expect(headers['Referrer-Policy']).toBe('strict-origin-when-cross-origin');
+  });
+});
